@@ -14,6 +14,7 @@ from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .models import (
     ChecklistItem,
@@ -41,6 +42,7 @@ from .serializers import (
     VehicleSerializer,
     VehicleMakeSerializer,
     VehicleModelNameSerializer,
+    LoginSerializer,
 )
 from .services import generate_customer_report
 
@@ -145,6 +147,7 @@ def _normalize_inspection_payload(data: Any) -> dict[str, Any]:
 
 class AuthTokenView(ObtainAuthToken):
     permission_classes = [AllowAny]
+    serializer_class = LoginSerializer
 
     def post(self, request, *args, **kwargs):
         serializer = self.serializer_class(data=request.data, context={"request": request})
@@ -402,6 +405,70 @@ class InspectionCategoryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     serializer_class = InspectionCategorySerializer
     permission_classes = [AllowAny]
     pagination_class = None
+
+
+class NotificationsSummaryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        profile = get_portal_profile(request.user)
+        if not profile:
+            return Response({"unread_count": 0, "items": []})
+
+        items: list[dict[str, object]] = []
+        unread = 0
+
+        if profile.role == PortalUser.ROLE_ADMIN:
+            pending_submissions = Inspection.objects.filter(status=Inspection.STATUS_SUBMITTED).count()
+            active_assignments = VehicleAssignment.objects.filter(
+                status__in=[VehicleAssignment.STATUS_ASSIGNED, VehicleAssignment.STATUS_IN_PROGRESS]
+            ).count()
+            if pending_submissions:
+                items.append({
+                    "type": "pending_submissions",
+                    "count": pending_submissions,
+                    "message": f"{pending_submissions} inspections awaiting approval",
+                })
+            if active_assignments:
+                items.append({
+                    "type": "active_assignments",
+                    "count": active_assignments,
+                    "message": f"{active_assignments} active assignments",
+                })
+            unread = len(items)
+        elif getattr(profile, "inspector_profile", None):
+            insp = profile.inspector_profile
+            my_assignments = VehicleAssignment.objects.filter(
+                inspector=insp, status__in=[VehicleAssignment.STATUS_ASSIGNED, VehicleAssignment.STATUS_IN_PROGRESS]
+            ).count()
+            drafts = Inspection.objects.filter(
+                inspector=insp, status__in=[Inspection.STATUS_DRAFT, Inspection.STATUS_IN_PROGRESS]
+            ).count()
+            if my_assignments:
+                items.append({
+                    "type": "my_assignments",
+                    "count": my_assignments,
+                    "message": f"{my_assignments} assignments",
+                })
+            if drafts:
+                items.append({
+                    "type": "incomplete_inspections",
+                    "count": drafts,
+                    "message": f"{drafts} inspections to complete",
+                })
+            unread = len(items)
+        elif getattr(profile, "customer_profile", None):
+            cust = profile.customer_profile
+            recent_reports = cust.inspections.filter(customer_report__isnull=False).count()
+            if recent_reports:
+                items.append({
+                    "type": "recent_reports",
+                    "count": recent_reports,
+                    "message": f"{recent_reports} reports available",
+                })
+            unread = len(items)
+
+        return Response({"unread_count": unread, "items": items})
 
 
 class ChecklistItemViewSet(viewsets.ReadOnlyModelViewSet):

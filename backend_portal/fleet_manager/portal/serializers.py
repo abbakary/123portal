@@ -23,6 +23,36 @@ from .models import (
 User = get_user_model()
 
 
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    password = serializers.CharField()
+
+    def validate(self, attrs):
+        username = attrs.get("username")
+        password = attrs.get("password")
+        if not username or not password:
+            raise serializers.ValidationError('Must include "username" and "password".')
+
+        from django.contrib.auth import authenticate
+
+        user = None
+        # Try username directly first
+        user = authenticate(username=username, password=password)
+        if user is None and "@" in username:
+            # Fallback: try email -> username mapping
+            try:
+                user_obj = User.objects.get(email__iexact=username)
+                user = authenticate(username=user_obj.username, password=password)
+            except User.DoesNotExist:
+                user = None
+        if user is None:
+            raise serializers.ValidationError("Unable to log in with provided credentials.")
+        if not user.is_active:
+            raise serializers.ValidationError("User account is disabled.")
+        attrs["user"] = user
+        return attrs
+
+
 class UserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
