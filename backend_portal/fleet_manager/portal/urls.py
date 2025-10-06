@@ -13,6 +13,7 @@ from .views import (
     VehicleViewSet,
     VehicleMakeViewSet,
     VehicleModelNameViewSet,
+    NotificationsSummaryView,
 )
 from . import views_web, views_extra
 
@@ -88,5 +89,6 @@ urlpatterns = [
 
     # API
     path('auth/token/', AuthTokenView.as_view(), name='auth-token'),
+    path('notifications/summary/', NotificationsSummaryView.as_view(), name='notifications-summary'),
     path('', include(router.urls)),
 ]
