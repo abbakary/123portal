@@ -53,7 +53,8 @@ class ApiClient {
       return await _dio.get<T>(path, queryParameters: queryParameters);
     } on DioException catch (error) {
       final code = error.response?.statusCode;
-      throw AppException('GET $path failed${code != null ? ' ($code)' : ''}', cause: error);
+      final detail = _extractServerMessage(error.response);
+      throw AppException('GET $path failed${code != null ? ' ($code)' : ''}${detail.isNotEmpty ? ': $detail' : ''}', cause: error);
     }
   }
 
@@ -63,7 +64,8 @@ class ApiClient {
       return response.data ?? <int>[];
     } on DioException catch (error) {
       final code = error.response?.statusCode;
-      throw AppException('GET(bytes) $path failed${code != null ? ' ($code)' : ''}', cause: error);
+      final detail = _extractServerMessage(error.response);
+      throw AppException('GET(bytes) $path failed${code != null ? ' ($code)' : ''}${detail.isNotEmpty ? ': $detail' : ''}', cause: error);
     }
   }
 
@@ -72,7 +74,8 @@ class ApiClient {
       return await _dio.post<T>(path, data: data, queryParameters: queryParameters);
     } on DioException catch (error) {
       final code = error.response?.statusCode;
-      throw AppException('POST $path failed${code != null ? ' ($code)' : ''}', cause: error);
+      final detail = _extractServerMessage(error.response);
+      throw AppException('POST $path failed${code != null ? ' ($code)' : ''}${detail.isNotEmpty ? ': $detail' : ''}', cause: error);
     }
   }
 
@@ -81,7 +84,8 @@ class ApiClient {
       return await _dio.put<T>(path, data: data);
     } on DioException catch (error) {
       final code = error.response?.statusCode;
-      throw AppException('PUT $path failed${code != null ? ' ($code)' : ''}', cause: error);
+      final detail = _extractServerMessage(error.response);
+      throw AppException('PUT $path failed${code != null ? ' ($code)' : ''}${detail.isNotEmpty ? ': $detail' : ''}', cause: error);
     }
   }
 
@@ -90,7 +94,8 @@ class ApiClient {
       return await _dio.patch<T>(path, data: data);
     } on DioException catch (error) {
       final code = error.response?.statusCode;
-      throw AppException('PATCH $path failed${code != null ? ' ($code)' : ''}', cause: error);
+      final detail = _extractServerMessage(error.response);
+      throw AppException('PATCH $path failed${code != null ? ' ($code)' : ''}${detail.isNotEmpty ? ': $detail' : ''}', cause: error);
     }
   }
 
@@ -99,7 +104,24 @@ class ApiClient {
       return await _dio.delete<T>(path, data: data);
     } on DioException catch (error) {
       final code = error.response?.statusCode;
-      throw AppException('DELETE $path failed${code != null ? ' ($code)' : ''}', cause: error);
+      final detail = _extractServerMessage(error.response);
+      throw AppException('DELETE $path failed${code != null ? ' ($code)' : ''}${detail.isNotEmpty ? ': $detail' : ''}', cause: error);
     }
+  }
+
+  String _extractServerMessage(Response<dynamic>? response) {
+    if (response == null) return '';
+    final data = response.data;
+    if (data is String) return data;
+    if (data is Map<String, dynamic>) {
+      if (data['detail'] is String) return data['detail'] as String;
+      for (final entry in data.entries) {
+        final value = entry.value;
+        if (value is String) return '${entry.key}: $value';
+        if (value is List && value.isNotEmpty) return '${entry.key}: ${value.first}';
+        if (value is Map && value.isNotEmpty) return '${entry.key}: ${value.values.first}';
+      }
+    }
+    return '';
   }
 }

@@ -108,6 +108,7 @@ class _MakeModelSelectorState extends State<MakeModelSelector> {
   Widget _buildMakeField(BuildContext context) {
     return RawAutocomplete<String>(
       textEditingController: widget.makeController,
+      displayStringForOption: (option) => option,
       optionsBuilder: (text) => _suggestMakes(text.text),
       onSelected: (value) async {
         _selectedMake = value.trim();
@@ -144,6 +145,7 @@ class _MakeModelSelectorState extends State<MakeModelSelector> {
   Widget _buildModelField(BuildContext context) {
     return RawAutocomplete<String>(
       textEditingController: widget.modelController,
+      displayStringForOption: (option) => option,
       optionsBuilder: (text) => _suggestModels(text.text),
       onSelected: (value) {
         widget.modelController.text = value.trim();
@@ -165,13 +167,16 @@ class _MakeModelSelectorState extends State<MakeModelSelector> {
 
   Widget _buildOptionsList(BuildContext context, AutocompleteOnSelected<String> onSelected, Iterable<String> options, {required IconData leadingIcon}) {
     final opts = options.toList();
+    final screen = MediaQuery.of(context).size;
+    final maxWidth = (screen.width - 48).clamp(180.0, 420.0);
     return Align(
       alignment: Alignment.topLeft,
       child: Material(
         elevation: 4,
         borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 240, minWidth: 220),
+          constraints: BoxConstraints(maxHeight: 240, minWidth: 180, maxWidth: maxWidth),
           child: ListView.builder(
             padding: EdgeInsets.zero,
             shrinkWrap: true,
@@ -180,8 +185,9 @@ class _MakeModelSelectorState extends State<MakeModelSelector> {
               final value = opts[index];
               final isCreate = !_allMakes.contains(value) && !(_modelsByMake[_selectedMake] ?? const <String>{}).contains(value);
               return ListTile(
+                dense: true,
                 leading: Icon(isCreate ? Icons.add_circle_outline : leadingIcon),
-                title: Text(isCreate ? 'Create "$value"' : value),
+                title: Text(isCreate ? 'Create "$value"' : value, overflow: TextOverflow.ellipsis),
                 onTap: () => onSelected(value),
               );
             },
